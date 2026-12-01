@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickShrink — Smart PDF, Photo & Word Compressor</title>
+    <!-- Client-Side Libraries: pdf-lib, pdf.js (Canvas PDF Rendering), & JSZip -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        /* Reset & Base Typography */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+            color: #1e293b;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                padding: 20px;
+            }
+        }
+
+        /* Explicit SVG Safety Rules */
+        svg {
+            display: inline-block;
+            flex-shrink: 0;
+            vertical-align: middle;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Main Mobile-First Container */
+        .app-card {
+            width: 100%;
+            max-width: 448px;
+            background: rgba(255, 255, 255, 0.97);
+            border-radius: 24px;
+            box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 1. Compact Header */
+        .app-header {
+            padding: 16px 16px 12px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: #4f46e5;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #0f172a;
+            line-height: 1.1;
+        }
+
+        .brand-subtitle {
+            font-size: 11px;
+            font-weight: 500;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .header-badges {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .badge-guides {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4f46e5;
+            border: 1px solid rgba(199, 210, 254, 0.8);
+            text-decoration: none;
+            transition: background 0.15s ease;
+        }
+
+        .badge-guides:hover {
+            background: #e0e7ff;
+        }
+
+        .badge-free {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid rgba(167, 243, 208, 0.7);
+        }
+
+        /* 2. Category Pill Selector */
+        .tabs-wrapper {
+            padding: 12px 16px 0 16px;
+        }
+
+        .tabs-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 16px;
+        }
+
+        .tab-btn {
+            border: none;
+            background: transparent;
+            padding: 8px 6px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .tab-btn:hover {
+            color: #1e293b;
+        }
+
+        .tab-btn.active {
+            background: #ffffff;
+            color: #4f46e5;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+        }
+
+        /* Main Interactive Workspace */
+        .workspace {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* Toast Message */
+        .status-toast {
+            border-radius: 14px;
+            padding: 10px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .status-toast.error {
+            background: #fff1f2;
+            color: #be123c;
+            border: 1px solid #fecdd3;
+        }
+
+        .status-toast.info {
+            background: #eef2ff;
+            color: #4338ca;
+            border: 1px solid #c7d2fe;
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            font-size: 16px;
+            font-weight: 700;
+            color: inherit;
+            opacity: 0.75;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        /* 3. Upload Dropzone */
+        .drop-zone {
+            border: 2px dashed #c7d2fe;
+            background: rgba(238, 242, 255, 0.45);
+            border-radius: 18px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: #6366f1;
+            background: rgba(238, 242, 255, 0.85);
+        }
+
+        .upload-empty {
+            padding: 4px 0;
+        }
+
+        .upload-icon-box {
+            width: 44px;
+            height: 44px;
+            margin: 0 auto 8px auto;
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid #e0e7ff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.08);
+            color: #4f46e5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .upload-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .upload-subtitle {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 3px;
+        }
+
+        /* Selected File Card */
+        .file-selected-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #ffffff;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid #e0e7ff;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            text-align: left;
+            gap: 10px;
+        }
+
+        .file-meta-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .file-ext-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #e0e7ff;
+            color: #4f46e5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+
+        .file-info-text {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .file-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-size-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 3px;
+        }
+
+        .file-size-pill {
+            font-size: 11px;
+            font-weight: 600;
+            color: #4f46e5;
+            background: #eef2ff;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .file-ready-label {
+            font-size: 10px;
+            color: #94a3b8;
+        }
+
+        .remove-file-btn {
+            background: transparent;
+            border: none;
+            padding: 8px;
+            color: #94a3b8;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .remove-file-btn:hover {
+            color: #e11d48;
+            background: #fff1f2;
+        }
+
+        /* 4. Controls Panel */
+        .controls-panel {
+            background: rgba(248, 250, 252, 0.95);
+            padding: 14px;
+            border-radius: 18px;
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .controls-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .controls-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .preset-badge {
+            font-size: 11px;
+            font-weight: 600;
+            color: #4f46e5;
+            background: #eef2ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .preset-btn {
+            padding: 8px 6px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .preset-btn:hover {
+            border-color: #a5b4fc;
+        }
+
+        .preset-btn .p-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .preset-btn .p-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            margin-top: 1px;
+        }
+
+        .preset-btn.active {
+            border: 2px solid #4f46e5;
+            background: rgba(238, 242, 255, 0.55);
+        }
+
+        .preset-btn.active .p-title {
+            color: #4338ca;
+        }
+
+        .preset-btn.active .p-sub {
+            color: #6366f1;
+            font-weight: 600;
+        }
+
+        /* Slider & Target KB */
+        .slider-section {
+            padding-top: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slider-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+        }
+
+        .slider-label {
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .target-kb-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .target-kb-hint {
+            color: #94a3b8;
+        }
+
+        .target-kb-box {
+            display: flex;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 2px 6px;
+        }
+
+        .target-kb-input {
+            width: 52px;
+            border: none;
+            text-align: right;
+            font-size: 11px;
+            font-weight: 700;
+            color: #4f46e5;
+            outline: none;
+            font-family: inherit;
+            background: transparent;
+        }
+
+        .target-kb-unit {
+            font-size: 10px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-left: 3px;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+            height: 20px;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            margin-top: -6px;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.15);
+        }
+
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border: none;
+            border-radius: 50%;
+            background: #4f46e5;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+        }
+
+        .slider-scale-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            font-weight: 500;
+            color: #94a3b8;
+        }
+
+        .slider-current-pct {
+            color: #4f46e5;
+            font-weight: 700;
+        }
+
+        /* 5. Action Button */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.35); }
+            50% { box-shadow: 0 12px 26px -4px rgba(79, 70, 229, 0.55); }
+        }
+
+        .compress-btn {
+            width: 100%;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 16px;
+            background: #4f46e5;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.1s ease;
+            animation: pulseGlow 2.5s infinite;
+        }
+
+        .compress-btn:hover:not(:disabled) {
+            background: #4338ca;
+        }
+
+        .compress-btn:active:not(:disabled) {
+            transform: scale(0.99);
+        }
+
+        .compress-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            animation: none;
+        }
+
+        /* Progress Bar */
+        .progress-wrapper {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: #f1f5f9;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 10%;
+            background: #4f46e5;
+            border-radius: 999px;
+            transition: width 0.25s ease;
+        }
+
+        .progress-label {
+            font-size: 11px;
+            text-align: center;
+            font-weight: 500;
+            color: #64748b;
+        }
+
+        /* 6. Instant Download Result Card */
+        .result-card {
+            background: rgba(236, 253, 245, 0.88);
+            border: 1px solid #a7f3d0;
+            border-radius: 18px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .result-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .result-status-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .result-check-circle {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #10b981;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .result-heading {
+            font-size: 12px;
+            font-weight: 800;
+            color: #064e3b;
+        }
+
+        .result-note {
+            font-size: 10px;
+            color: #047857;
+            margin-top: 1px;
+        }
+
+        .saved-badge {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #059669;
+            color: #ffffff;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .size-compare-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid #d1fae5;
+        }
+
+        .size-col-right {
+            border-left: 1px solid #f1f5f9;
+            padding-left: 10px;
+        }
+
+        .size-col-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        .size-col-label.new {
+            color: #059669;
+        }
+
+        .size-val-old {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+            text-decoration: line-through;
+        }
+
+        .size-val-new {
+            font-size: 14px;
+            font-weight: 800;
+            color: #047857;
+        }
+
+        .result-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .download-btn {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: #059669;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+            transition: background 0.15s ease;
+        }
+
+        .download-btn:hover {
+            background: #047857;
+        }
+
+        .new-file-btn {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .new-file-btn:hover {
+            background: #f1f5f9;
+        }
+
+        /* Compact Footer */
+        .app-footer {
+            padding: 10px 16px;
+            background: #f8fafc;
+            border-top: 1px solid #f1f5f9;
+            text-align: center;
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        /* Blog Section Below Compressor Card */
+        .blog-section {
+            width: 100%;
+            max-width: 448px;
+            margin-top: 16px;
+            background: rgba(255, 255, 255, 0.97);
+            border-radius: 24px;
+            box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.06);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .blog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .blog-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .blog-subtitle {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .blog-pill {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .blog-filters {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .bfilter-btn {
+            border: none;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #f1f5f9;
+            color: #475569;
+            cursor: pointer;
+            white-space: nowrap;
+            font-family: inherit;
+            transition: all 0.15s ease;
+        }
+
+        .bfilter-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .bfilter-btn.active {
+            background: #4f46e5;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .blog-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .blog-card {
+            padding: 12px;
+            border-radius: 16px;
+            background: rgba(248, 250, 252, 0.95);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .blog-card:hover {
+            background: rgba(238, 242, 255, 0.65);
+            border-color: #c7d2fe;
+        }
+
+        .blog-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+
+        .blog-tag {
+            font-size: 10px;
+            font-weight: 700;
+            color: #4f46e5;
+            background: #eef2ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .blog-read-time {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .blog-card-title {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #1e293b;
+            line-height: 1.35;
+        }
+
+        .blog-card-summary {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 4px;
+            line-height: 1.45;
+        }
+
+        .blog-card-cta {
+            margin-top: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #4f46e5;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Article Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(15, 23, 42, 0.55);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        @media (min-width: 640px) {
+            .modal-backdrop {
+                align-items: center;
+                padding: 20px;
+            }
+        }
+
+        .modal-dialog {
+            width: 100%;
+            max-width: 448px;
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.28);
+            border: 1px solid #e2e8f0;
+            max-height: 85dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .modal-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4f46e5;
+            margin-bottom: 4px;
+        }
+
+        .modal-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.35;
+        }
+
+        .modal-meta {
+            font-size: 10px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            padding: 6px;
+            border-radius: 10px;
+            color: #94a3b8;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close-btn:hover {
+            color: #334155;
+            background: #f1f5f9;
+        }
+
+        .modal-body {
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: #475569;
+        }
+
+        .modal-footer {
+            padding: 12px 16px;
+            background: #f8fafc;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .modal-tip {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .modal-back-btn {
+            border: none;
+            padding: 7px 14px;
+            border-radius: 10px;
+            background: #4f46e5;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        .modal-back-btn:hover {
+            background: #4338ca;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Mobile-First Container (Fits cleanly within viewport) -->
+    <div class="app-card">
+        
+        <!-- 1. Compact Header -->
+        <header class="app-header">
+            <div class="brand-group">
+                <div class="brand-icon">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 14h6m0 0v6m0-6l-7 7m17-11h-6m0 0V4m0 6l7-7"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">QuickShrink</h1>
+                    <p class="brand-subtitle">100% Private • Instant Compress</p>
+                </div>
+            </div>
+            <div class="header-badges">
+                <a href="#blogSection" class="badge-guides">Guides</a>
+                <span class="badge-free">Free Tool</span>
+            </div>
+        </header>
+
+        <!-- 2. Category Pill Selector -->
+        <div class="tabs-wrapper">
+            <div class="tabs-grid" role="tablist">
+                <button type="button" onclick="selectCategory('pdf')" id="tab-pdf" class="tab-btn active">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    <span>PDF / Resume</span>
+                </button>
+                <button type="button" onclick="selectCategory('image')" id="tab-image" class="tab-btn">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Photo / Img</span>
+                </button>
+                <button type="button" onclick="selectCategory('doc')" id="tab-doc" class="tab-btn">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Word / Doc</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Interactive Workspace -->
+        <main class="workspace">
+
+            <!-- Inline Toast / Status Message Box (Replaces alert()) -->
+            <div id="statusToast" class="status-toast error hidden">
+                <span id="statusToastText">Message</span>
+                <button type="button" onclick="hideToast()" class="toast-close">&times;</button>
+            </div>
+
+            <!-- 3. Upload Zone (Tap or Drag & Drop) -->
+            <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="drop-zone">
+                <input type="file" id="fileInput" class="hidden" accept=".pdf,application/pdf">
+                
+                <!-- Empty Upload Prompt -->
+                <div id="uploadEmptyState" class="upload-empty">
+                    <div class="upload-icon-box">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                        </svg>
+                    </div>
+                    <p id="uploadTitle" class="upload-title">Tap to Upload PDF or Resume</p>
+                    <p id="uploadSubtitle" class="upload-subtitle">Supports PDF files • Smart & visual compression</p>
+                </div>
+
+                <!-- Selected File Info Card -->
+                <div id="fileSelectedState" class="file-selected-card hidden">
+                    <div class="file-meta-left">
+                        <div id="fileBadgeIcon" class="file-ext-badge">PDF</div>
+                        <div class="file-info-text">
+                            <p id="selectedFileName" class="file-name">resume_final.pdf</p>
+                            <div class="file-size-row">
+                                <span id="selectedFileSize" class="file-size-pill">0 KB</span>
+                                <span class="file-ready-label">Ready</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); resetApp();" title="Change File" class="remove-file-btn">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. Compression & Resize Controls -->
+            <div id="controlsPanel" class="controls-panel">
+                <div class="controls-header">
+                    <span class="controls-label">Compression Level</span>
+                    <span id="presetBadge" class="preset-badge">Balanced (Medium)</span>
+                </div>
+
+                <!-- Preset Buttons -->
+                <div class="presets-grid">
+                    <button type="button" onclick="setPreset('low')" id="preset-low" class="preset-btn">
+                        <div class="p-title">Low</div>
+                        <div class="p-sub">Best Quality</div>
+                    </button>
+                    <button type="button" onclick="setPreset('medium')" id="preset-medium" class="preset-btn active">
+                        <div class="p-title">Medium</div>
+                        <div class="p-sub">Balanced</div>
+                    </button>
+                    <button type="button" onclick="setPreset('high')" id="preset-high" class="preset-btn">
+                        <div class="p-title">High</div>
+                        <div class="p-sub">Smallest Size</div>
+                    </button>
+                </div>
+
+                <!-- Target Size / Quality Slider + Custom Target KB Input -->
+                <div class="slider-section">
+                    <div class="slider-top-row">
+                        <label for="qualitySlider" class="slider-label">Target Reduction / Scale</label>
+                        <div class="target-kb-group">
+                            <span class="target-kb-hint">Est. Target:</span>
+                            <div class="target-kb-box">
+                                <input type="number" id="targetKbInput" min="10" max="50000" placeholder="Auto" class="target-kb-input">
+                                <span class="target-kb-unit">KB</span>
+                            </div>
+                        </div>
+                    </div>
+                    <input type="range" id="qualitySlider" min="15" max="92" value="65" oninput="handleSliderChange(this.value)">
+                    <div class="slider-scale-labels">
+                        <span>Max Compress (15%)</span>
+                        <span id="sliderPercentText" class="slider-current-pct">65% Quality</span>
+                        <span>Light (92%)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Action Button ('Compress Now ->') -->
+            <div id="actionContainer">
+                <button type="button" id="compressBtn" onclick="startCompression()" class="compress-btn">
+                    <span id="compressBtnText">Compress Now</span>
+                    <svg id="compressBtnArrow" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                    </svg>
+                </button>
+
+                <!-- Progress Bar -->
+                <div id="progressWrapper" class="progress-wrapper hidden">
+                    <div class="progress-track">
+                        <div id="progressBar" class="progress-fill"></div>
+                    </div>
+                    <p id="progressLabel" class="progress-label">Optimizing file structure...</p>
+                </div>
+            </div>
+
+            <!-- 6. Instant Download Result Card -->
+            <div id="resultCard" class="result-card hidden">
+                <div class="result-top">
+                    <div class="result-status-left">
+                        <div class="result-check-circle">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="result-heading">Ready to Download!</h3>
+                            <p id="resultNote" class="result-note">Optimized cleanly on your device</p>
+                        </div>
+                    </div>
+                    <span id="savedPercentBadge" class="saved-badge">-42% Saved</span>
+                </div>
+
+                <!-- Original vs Compressed Comparison -->
+                <div class="size-compare-grid">
+                    <div>
+                        <span class="size-col-label">Original Size</span>
+                        <span id="resOriginalSize" class="size-val-old">1.20 MB</span>
+                    </div>
+                    <div class="size-col-right">
+                        <span class="size-col-label new">Compressed Size</span>
+                        <span id="resNewSize" class="size-val-new">680 KB</span>
+                    </div>
+                </div>
+
+                <!-- Download & Reset Buttons -->
+                <div class="result-actions">
+                    <a id="downloadLink" href="#" download="compressed_file" class="download-btn">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        <span>Download File</span>
+                    </a>
+                    <button type="button" onclick="resetApp()" class="new-file-btn">New File</button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Compact Footer -->
+        <footer class="app-footer">
+            Files never leave your phone or browser • Instant local processing
+        </footer>
+    </div>
+
+    <!-- Helpful Guides & Blog Section -->
+    <section id="blogSection" class="blog-section">
+        <div class="blog-header">
+            <div>
+                <h2 class="blog-title">Helpful Compression Guides</h2>
+                <p class="blog-subtitle">Quick tips for resumes, forms, photos & docs</p>
+            </div>
+            <span class="blog-pill">Blog</span>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div class="blog-filters" id="blogFilterBar">
+            <button type="button" onclick="filterBlog('all')" id="bfilter-all" class="bfilter-btn active">All Guides</button>
+            <button type="button" onclick="filterBlog('pdf')" id="bfilter-pdf" class="bfilter-btn">PDF & Resumes</button>
+            <button type="button" onclick="filterBlog('image')" id="bfilter-image" class="bfilter-btn">Photos</button>
+            <button type="button" onclick="filterBlog('doc')" id="bfilter-doc" class="bfilter-btn">Word Docs</button>
+        </div>
+
+        <!-- Article Cards List -->
+        <div id="blogList" class="blog-list"></div>
+    </section>
+
+    <!-- Full Article Reader Modal -->
+    <div id="articleModal" class="modal-backdrop hidden" onclick="closeArticleModal(event)">
+        <div class="modal-dialog" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div>
+                    <span id="modalBadge" class="modal-badge">Guide</span>
+                    <h3 id="modalTitle" class="modal-title">Article Title</h3>
+                    <p id="modalMeta" class="modal-meta">3 min read</p>
+                </div>
+                <button type="button" onclick="closeArticleModal()" class="modal-close-btn" aria-label="Close modal">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="modalBody" class="modal-body"></div>
+            <div class="modal-footer">
+                <span class="modal-tip">Tip: Try settings directly in QuickShrink</span>
+                <button type="button" onclick="closeArticleModal()" class="modal-back-btn">Back to Tool</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configure pdf.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // Application State
+        let currentCategory = 'pdf';
+        let selectedFile = null;
+        let currentQuality = 65; // Percentage (15 to 92)
+        let compressedBlobUrl = null;
+
+        // Blog Articles Data
+        const blogPosts = [
+            {
+                id: 'resume-pdf-guide',
+                category: 'pdf',
+                tag: 'PDF & Resumes',
+                readTime: '2 min read',
+                title: 'How to Compress PDFs for Resumes & Job Portals',
+                summary: 'Keep resumes under upload limits while understanding text-compact vs. scanned/image PDFs.',
+                paragraphs: [
+                    'Job portals and exam forms often enforce strict file size limits like 500 KB or 1 MB. Heavy multi-page PDFs with high-resolution scans or embedded graphics easily cross those limits.',
+                    'QuickShrink first optimizes PDF metadata and object streams. If your PDF is scanned or image-heavy, it also renders pages to a clean canvas and re-encodes them at your chosen quality/scale so the size drops noticeably.',
+                    'Why did a text-only PDF stay nearly the same size? Pure vector/text PDFs already store characters compactly. Re-rendering text into compressed images can shrink size, but crisp selectable text is best preserved when size is already small.'
+                ]
+            },
+            {
+                id: 'photo-size-clarity',
+                category: 'image',
+                tag: 'Photos',
+                readTime: '3 min read',
+                title: 'Photo Size vs. Clarity: Finding the Sweet Spot',
+                summary: 'How a 2.5 MB photo can drop by ~85–90% while staying sharp on screens and forms.',
+                paragraphs: [
+                    'Modern smartphone and AI-generated images often weigh 2 MB to 8 MB even when displayed on a phone screen or uploaded to an application form.',
+                    'Using Medium (~65% quality) or adjusting the slider trims redundant pixel data and gently scales oversized dimensions when needed, keeping text, edges, and faces readable.',
+                    'For ID photos or detailed artwork where fine texture matters, start with Low (85%) or Light quality; for fast sharing or tight KB limits, switch to High or set your target KB.'
+                ]
+            },
+            {
+                id: 'safe-word-docs',
+                category: 'doc',
+                tag: 'Word Docs',
+                readTime: '2 min read',
+                title: 'Safe Word (.DOCX) Compression Without Breaking Layout',
+                summary: 'Why text-only documents barely shrink and how re-packing helps documents with media.',
+                paragraphs: [
+                    'A .docx file is already a compressed bundle containing XML formatting and media folders. When a document contains mostly plain text, its file size is already minimal.',
+                    'When a Word document includes larger internal assets or repetitive XML structures, re-packing with DEFLATE helps trim overhead while keeping your document intact.',
+                    'Always open your downloaded document after compressing to verify tables, margins, and fonts look just as you expect before submitting.'
+                ]
+            }
+        ];
+
+        // Category Configurations
+        const categoryConfig = {
+            pdf: {
+                accept: '.pdf,application/pdf',
+                title: 'Tap to Upload PDF or Resume',
+                subtitle: 'Supports PDF files • Smart & visual compression',
+                badge: 'PDF'
+            },
+            image: {
+                accept: 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+                title: 'Tap to Upload Photo / Image',
+                subtitle: 'Supports JPG, PNG, WEBP • Smart resize & shrink',
+                badge: 'IMG'
+            },
+            doc: {
+                accept: '.docx,.doc,.txt,.rtf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
+                title: 'Tap to Upload Word / Resume Doc',
+                subtitle: 'Supports DOCX, TXT, RTF • Safe archive optimization',
+                badge: 'DOC'
+            }
+        };
+
+        // DOM References
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const qualitySlider = document.getElementById('qualitySlider');
+        const targetKbInput = document.getElementById('targetKbInput');
+
+        // Format Bytes to Human Readable KB / MB
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Custom Toast Notification (No alert())
+        function showToast(msg, type = 'error') {
+            const toast = document.getElementById('statusToast');
+            const text = document.getElementById('statusToastText');
+            text.textContent = msg;
+            toast.className = 'status-toast ' + (type === 'error' ? 'error' : 'info');
+            toast.classList.remove('hidden');
+        }
+
+        function hideToast() {
+            document.getElementById('statusToast').classList.add('hidden');
+        }
+
+        // Switch Category Tab (PDF / Photo / Word)
+        function selectCategory(cat) {
+            currentCategory = cat;
+            hideToast();
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById('tab-' + cat).classList.add('active');
+
+            const cfg = categoryConfig[cat];
+            fileInput.setAttribute('accept', cfg.accept);
+            document.getElementById('uploadTitle').textContent = cfg.title;
+            document.getElementById('uploadSubtitle').textContent = cfg.subtitle;
+            document.getElementById('fileBadgeIcon').textContent = cfg.badge;
+
+            resetApp(true);
+        }
+
+        // Handle Preset Buttons
+        function setPreset(level) {
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById('preset-' + level).classList.add('active');
+
+            const badge = document.getElementById('presetBadge');
+            if (level === 'low') {
+                currentQuality = 85;
+                badge.textContent = 'Light (Best Quality)';
+            } else if (level === 'medium') {
+                currentQuality = 65;
+                badge.textContent = 'Balanced (Medium)';
+            } else {
+                currentQuality = 35;
+                badge.textContent = 'Strong (Smallest Size)';
+            }
+
+            qualitySlider.value = currentQuality;
+            document.getElementById('sliderPercentText').textContent = currentQuality + '% Quality';
+            updateEstimatedTargetKb();
+        }
+
+        // Slider Change Handler
+        function handleSliderChange(val) {
+            currentQuality = parseInt(val, 10);
+            document.getElementById('sliderPercentText').textContent = currentQuality + '% Quality';
+            document.getElementById('presetBadge').textContent = 'Custom (' + currentQuality + '%)';
+            updateEstimatedTargetKb();
+        }
+
+        // Update Estimated KB Input based on selected file & slider
+        function updateEstimatedTargetKb() {
+            if (!selectedFile) {
+                targetKbInput.value = '';
+                return;
+            }
+            const originalKb = selectedFile.size / 1024;
+            const ratio = Math.max(0.15, currentQuality / 100);
+            targetKbInput.value = Math.max(5, Math.round(originalKb * ratio));
+        }
+
+        // Sync custom KB input back to slider if user edits KB directly
+        targetKbInput.addEventListener('input', () => {
+            if (!selectedFile || !targetKbInput.value) return;
+            const desiredKb = parseFloat(targetKbInput.value);
+            const originalKb = selectedFile.size / 1024;
+            if (desiredKb > 0 && originalKb > 0) {
+                const pct = Math.min(92, Math.max(15, Math.round((desiredKb / originalKb) * 100)));
+                currentQuality = pct;
+                qualitySlider.value = pct;
+                document.getElementById('sliderPercentText').textContent = pct + '% Quality';
+            }
+        });
+
+        // File Input Change Event
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        // Drag & Drop Events
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Validate and Load Selected File
+        function handleFileSelection(file) {
+            hideToast();
+            const ext = file.name.split('.').pop().toLowerCase();
+
+            if (ext === 'pdf' && currentCategory !== 'pdf') {
+                selectCategory('pdf');
+            } else if (['jpg', 'jpeg', 'png', 'webp'].includes(ext) && currentCategory !== 'image') {
+                selectCategory('image');
+            } else if (['docx', 'doc', 'txt', 'rtf'].includes(ext) && currentCategory !== 'doc') {
+                selectCategory('doc');
+            }
+
+            selectedFile = file;
+
+            document.getElementById('uploadEmptyState').classList.add('hidden');
+            document.getElementById('fileSelectedState').classList.remove('hidden');
+            document.getElementById('selectedFileName').textContent = file.name;
+            document.getElementById('selectedFileSize').textContent = formatBytes(file.size);
+            document.getElementById('fileBadgeIcon').textContent = ext.toUpperCase().slice(0, 4);
+
+            document.getElementById('resultCard').classList.add('hidden');
+            document.getElementById('controlsPanel').classList.remove('hidden');
+            document.getElementById('actionContainer').classList.remove('hidden');
+
+            updateEstimatedTargetKb();
+        }
+
+        // Main Compression Orchestrator
+        async function startCompression() {
+            if (!selectedFile) {
+                showToast('Pehle koi PDF, Photo ya Document file select karein!');
+                return;
+            }
+
+            hideToast();
+            const compressBtn = document.getElementById('compressBtn');
+            const progressWrapper = document.getElementById('progressWrapper');
+            const progressBar = document.getElementById('progressBar');
+            const progressLabel = document.getElementById('progressLabel');
+
+            compressBtn.disabled = true;
+            document.getElementById('compressBtnText').textContent = 'Compressing...';
+            progressWrapper.classList.remove('hidden');
+            progressBar.style.width = '20%';
+
+            try {
+                let outputBlob = null;
+                let outputFileName = 'compressed_' + selectedFile.name;
+                let noteText = 'Optimized cleanly on your device';
+                let isTextCompactPdf = false;
+
+                const ext = selectedFile.name.split('.').pop().toLowerCase();
+
+                // 1. IMAGE / PHOTO COMPRESSION
+                if (currentCategory === 'image' || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+                    progressLabel.textContent = 'Resizing & re-encoding image pixels...';
+                    progressBar.style.width = '60%';
+                    outputBlob = await compressImageFile(selectedFile, currentQuality);
+                    if (ext === 'png' && currentQuality < 80) {
+                        outputFileName = selectedFile.name.replace(/\.png$/i, '.jpg');
+                        noteText = 'Converted & compressed to crisp JPEG';
+                    } else {
+                        noteText = `Compressed at ${currentQuality}% visual quality`;
+                    }
+                }
+                // 2. STRONG CLIENT-SIDE PDF COMPRESSION (pdf.js + pdf-lib)
+                else if (currentCategory === 'pdf' || ext === 'pdf') {
+                    progressLabel.textContent = 'Analyzing & compressing PDF pages...';
+                    progressBar.style.width = '45%';
+                    const pdfResult = await compressPdfFile(selectedFile, currentQuality, (pct, msg) => {
+                        progressBar.style.width = pct + '%';
+                        progressLabel.textContent = msg;
+                    });
+                    outputBlob = pdfResult.blob;
+                    noteText = pdfResult.note;
+                    isTextCompactPdf = pdfResult.isTextCompact;
+                }
+                // 3. WORD / DOCX / TXT COMPRESSION (JSZip Deflate Level 9)
+                else {
+                    progressLabel.textContent = 'Compressing document XML & assets...';
+                    progressBar.style.width = '65%';
+                    const res = await compressDocFile(selectedFile);
+                    outputBlob = res.blob;
+                    outputFileName = res.fileName;
+                    noteText = res.note;
+                }
+
+                progressBar.style.width = '100%';
+                progressLabel.textContent = 'Done!';
+
+                setTimeout(() => {
+                    displayResult(selectedFile.size, outputBlob, outputFileName, noteText, isTextCompactPdf);
+                    compressBtn.disabled = false;
+                    document.getElementById('compressBtnText').textContent = 'Compress Now';
+                    progressWrapper.classList.add('hidden');
+                }, 250);
+
+            } catch (err) {
+                console.error(err);
+                compressBtn.disabled = false;
+                document.getElementById('compressBtnText').textContent = 'Compress Now';
+                progressWrapper.classList.add('hidden');
+                showToast('File process karne mein dikkat aayi. Kripya valid file try karein.');
+            }
+        }
+
+        // Engine 1: Real Client-Side Image Compression & Scaling
+        function compressImageFile(file, qualityPercent) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+
+                        let scale = 1;
+                        if (qualityPercent < 40) scale = 0.65;
+                        else if (qualityPercent < 65) scale = 0.82;
+                        else if (qualityPercent < 80) scale = 0.92;
+
+                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                        canvas.height = Math.max(1, Math.round(img.height * scale));
+
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                        const mime = (file.type === 'image/webp') ? 'image/webp' : 'image/jpeg';
+                        const q = Math.min(0.92, Math.max(0.15, qualityPercent / 100));
+
+                        canvas.toBlob((blob) => {
+                            if (blob) resolve(blob);
+                            else reject(new Error('Canvas blob failed'));
+                        }, mime, q);
+                    };
+                    img.onerror = reject;
+                    img.src = event.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Helper: Convert Canvas to JPEG Uint8Array
+        function canvasToJpegBytes(canvas, jpegQuality) {
+            return new Promise((resolve, reject) => {
+                canvas.toBlob(async (blob) => {
+                    if (!blob) return reject(new Error('Failed to encode PDF page JPEG'));
+                    const buf = await blob.arrayBuffer();
+                    resolve(new Uint8Array(buf));
+                }, 'image/jpeg', jpegQuality);
+            });
+        }
+
+        // Engine 2: Strong Client-Side PDF Compression using pdf.js + pdf-lib
+        async function compressPdfFile(file, qualityPercent, onProgress) {
+            if (!window.PDFLib) {
+                throw new Error('PDFLib not loaded');
+            }
+            const arrayBuffer = await file.arrayBuffer();
+
+            // Step A: Structural & metadata optimization via pdf-lib
+            const structureDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+            structureDoc.setTitle('');
+            structureDoc.setAuthor('');
+            structureDoc.setSubject('');
+            structureDoc.setKeywords([]);
+            structureDoc.setProducer('QuickShrink');
+            structureDoc.setCreator('QuickShrink');
+
+            const structBytes = await structureDoc.save({
+                useObjectStreams: true,
+                addDefaultPage: false
+            });
+            const structBlob = new Blob([structBytes], { type: 'application/pdf' });
+
+            // Step B: Visual / image-heavy PDF compression via pdf.js canvas rendering
+            if (!window.pdfjsLib) {
+                return {
+                    blob: structBlob,
+                    note: 'PDF structure & metadata optimized',
+                    isTextCompact: false
+                };
+            }
+
+            const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
+            const pdfProxy = await loadingTask.promise;
+            const numPages = pdfProxy.numPages;
+
+            let renderScale = 1.0;
+            if (qualityPercent <= 35) renderScale = 0.85;
+            else if (qualityPercent <= 65) renderScale = 1.1;
+            else renderScale = 1.35;
+
+            const jpegQuality = Math.min(0.88, Math.max(0.22, (qualityPercent / 100) * 0.92));
+
+            const visualPdfDoc = await PDFLib.PDFDocument.create();
+            visualPdfDoc.setProducer('QuickShrink');
+            visualPdfDoc.setCreator('QuickShrink');
+
+            for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+                if (onProgress) {
+                    const pct = 45 + Math.round((pageNum / numPages) * 45);
+                    onProgress(pct, `Compressing PDF page ${pageNum} of ${numPages}...`);
+                }
+
+                const page = await pdfProxy.getPage(pageNum);
+                const viewport = page.getViewport({ scale: renderScale });
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(viewport.width));
+                canvas.height = Math.max(1, Math.round(viewport.height));
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                await page.render({ canvasContext: ctx, viewport }).promise;
+
+                const jpgBytes = await canvasToJpegBytes(canvas, jpegQuality);
+                const embeddedJpg = await visualPdfDoc.embedJpg(jpgBytes);
+
+                const origViewport = page.getViewport({ scale: 1.0 });
+                const pdfPage = visualPdfDoc.addPage([origViewport.width, origViewport.height]);
+                pdfPage.drawImage(embeddedJpg, {
+                    x: 0,
+                    y: 0,
+                    width: origViewport.width,
+                    height: origViewport.height
+                });
+
+                canvas.width = 0;
+                canvas.height = 0;
+            }
+
+            const visualBytes = await visualPdfDoc.save({ useObjectStreams: true });
+            const visualBlob = new Blob([visualBytes], { type: 'application/pdf' });
+
+            const bestBlob = visualBlob.size < structBlob.size ? visualBlob : structBlob;
+            const usedVisual = bestBlob === visualBlob;
+
+            if (bestBlob.size < file.size) {
+                return {
+                    blob: bestBlob,
+                    note: usedVisual
+                        ? `Rendered & compressed ${numPages} page(s) at ${Math.round(jpegQuality * 100)}%`
+                        : 'Cleaned PDF metadata & packed object streams',
+                    isTextCompact: false
+                };
+            }
+
+            return {
+                blob: file,
+                note: 'PDF is already text-compact or tightly encoded',
+                isTextCompact: true
+            };
+        }
+
+        // Engine 3: Real Client-Side DOCX / Document Compression using JSZip
+        async function compressDocFile(file) {
+            if (!window.JSZip) {
+                throw new Error('JSZip not loaded');
+            }
+            const ext = file.name.split('.').pop().toLowerCase();
+            const arrayBuffer = await file.arrayBuffer();
+
+            if (ext === 'docx') {
+                const zip = await JSZip.loadAsync(arrayBuffer);
+                const newZip = new JSZip();
+
+                const entries = Object.keys(zip.files);
+                for (const filename of entries) {
+                    const entry = zip.files[filename];
+                    if (!entry.dir) {
+                        const content = await entry.async('uint8array');
+                        newZip.file(filename, content, {
+                            compression: 'DEFLATE',
+                            compressionOptions: { level: 9 }
+                        });
+                    }
+                }
+
+                const outBlob = await newZip.generateAsync({
+                    type: 'blob',
+                    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    compression: 'DEFLATE',
+                    compressionOptions: { level: 9 }
+                });
+
+                return {
+                    blob: outBlob,
+                    fileName: 'compressed_' + file.name,
+                    note: 'DOCX internal XML re-packed safely at Level 9'
+                };
+            } else {
+                const zip = new JSZip();
+                zip.file(file.name, arrayBuffer, {
+                    compression: 'DEFLATE',
+                    compressionOptions: { level: 9 }
+                });
+                const outBlob = await zip.generateAsync({
+                    type: 'blob',
+                    compression: 'DEFLATE',
+                    compressionOptions: { level: 9 }
+                });
+                return {
+                    blob: outBlob,
+                    fileName: file.name.replace(/\.[^/.]+$/, '') + '_compressed.zip',
+                    note: 'Compressed into lightweight archive'
+                };
+            }
+        }
+
+        // Show Instant Download Result Card
+        function displayResult(originalSize, outputBlob, fileName, noteText, isTextCompactPdf = false) {
+            if (compressedBlobUrl) {
+                URL.revokeObjectURL(compressedBlobUrl);
+            }
+
+            let finalBlob = outputBlob;
+            let savedPercent = Math.round(((originalSize - outputBlob.size) / originalSize) * 100);
+
+            if (savedPercent <= 0 || outputBlob.size >= originalSize) {
+                finalBlob = selectedFile;
+                savedPercent = 0;
+                if (isTextCompactPdf) {
+                    noteText = 'Text-compact PDF: already small without losing crisp text';
+                } else {
+                    noteText = 'File is already well-optimized!';
+                }
+            }
+
+            compressedBlobUrl = URL.createObjectURL(finalBlob);
+
+            document.getElementById('resOriginalSize').textContent = formatBytes(originalSize);
+            document.getElementById('resNewSize').textContent = formatBytes(finalBlob.size);
+            document.getElementById('savedPercentBadge').textContent =
+                savedPercent > 0 ? `-${savedPercent}% Saved` : 'Optimized';
+            document.getElementById('resultNote').textContent = noteText;
+
+            const downloadLink = document.getElementById('downloadLink');
+            downloadLink.href = compressedBlobUrl;
+            downloadLink.setAttribute('download', fileName);
+
+            document.getElementById('controlsPanel').classList.add('hidden');
+            document.getElementById('actionContainer').classList.add('hidden');
+            document.getElementById('resultCard').classList.remove('hidden');
+        }
+
+        // Reset UI for New File
+        function resetApp(keepToast = false) {
+            if (!keepToast) hideToast();
+            selectedFile = null;
+            fileInput.value = '';
+            targetKbInput.value = '';
+
+            if (compressedBlobUrl) {
+                URL.revokeObjectURL(compressedBlobUrl);
+                compressedBlobUrl = null;
+            }
+
+            document.getElementById('uploadEmptyState').classList.remove('hidden');
+            document.getElementById('fileSelectedState').classList.add('hidden');
+            document.getElementById('resultCard').classList.add('hidden');
+            document.getElementById('controlsPanel').classList.remove('hidden');
+            document.getElementById('actionContainer').classList.remove('hidden');
+        }
+
+        // Blog Rendering, Filtering & Reader Modal Logic
+        function renderBlogPosts(filterCat = 'all') {
+            const container = document.getElementById('blogList');
+            const filtered = filterCat === 'all'
+                ? blogPosts
+                : blogPosts.filter(post => post.category === filterCat);
+
+            container.innerHTML = filtered.map(post => `
+                <article onclick="openArticleModal('${post.id}')" class="blog-card">
+                    <div class="blog-card-top">
+                        <span class="blog-tag">${post.tag}</span>
+                        <span class="blog-read-time">${post.readTime}</span>
+                    </div>
+                    <h3 class="blog-card-title">${post.title}</h3>
+                    <p class="blog-card-summary">${post.summary}</p>
+                    <div class="blog-card-cta">
+                        <span>Read guide</span>
+                        <span>&rarr;</span>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        function filterBlog(cat) {
+            document.querySelectorAll('.bfilter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            const active = document.getElementById('bfilter-' + cat);
+            if (active) {
+                active.classList.add('active');
+            }
+            renderBlogPosts(cat);
+        }
+
+        function openArticleModal(postId) {
+            const post = blogPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            document.getElementById('modalBadge').textContent = post.tag;
+            document.getElementById('modalTitle').textContent = post.title;
+            document.getElementById('modalMeta').textContent = post.readTime + ' • QuickShrink Guide';
+            document.getElementById('modalBody').innerHTML = post.paragraphs
+                .map(p => `<p>${p}</p>`)
+                .join('');
+
+            document.getElementById('articleModal').classList.remove('hidden');
+        }
+
+        function closeArticleModal(event) {
+            if (event && event.target !== document.getElementById('articleModal')) return;
+            document.getElementById('articleModal').classList.add('hidden');
+        }
+
+        // Initialize Blog on Page Load
+        renderBlogPosts('all');
+    </script>
+</body>
+</html>
